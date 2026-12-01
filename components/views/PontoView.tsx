@@ -31,6 +31,8 @@ import { fetchFirstPunchAt } from '@/lib/timepunch';
 import { TimesheetTable } from '@/components/ponto/TimesheetTable';
 import { PunchCorrectionModal } from '@/components/ponto/PunchCorrectionModal';
 import { NewJourneyDialog } from '@/components/ponto/NewJourneyDialog';
+import { AbsencesPanel } from '@/components/ponto/AbsencesPanel';
+import { Absence, AbsenceDayEffect, absenceEffectsByDate, applyAbono, fetchAbsences } from '@/lib/absences';
 import { TeamSummary } from '@/components/ponto/TeamSummary';
 
 // Funcionário na Folha/Equipe/documentos: user_id é a IDENTIDADE; o nome é só
@@ -39,9 +41,9 @@ interface PontoPerson { userId?: string; name: string }
 const samePerson = (a: PontoPerson, b: PontoPerson) => (a.userId && b.userId ? a.userId === b.userId : a.name === b.name);
 
 // Áreas do Ponto. "Equipe" só para quem administra o ponto (RBAC).
-type PontoSection = 'meu' | 'equipe' | 'folha' | 'ajustes' | 'registros';
+type PontoSection = 'meu' | 'equipe' | 'folha' | 'ocorrencias' | 'ajustes' | 'registros';
 const SECTION_LABEL: Record<PontoSection, string> = {
-  meu: 'Meu Ponto', equipe: 'Equipe', folha: 'Folha Mensal', ajustes: 'Ajustes', registros: 'Registros',
+  meu: 'Meu Ponto', equipe: 'Equipe', folha: 'Folha Mensal', ocorrencias: 'Faltas e Atestados', ajustes: 'Ajustes', registros: 'Registros',
 };
 
 interface PontoViewProps {
@@ -339,7 +341,25 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     loadAdjustments();
     loadDayData();
   }, []);
-  useDomainRefresh('point', async () => { await onReloadPunches?.(); loadAdjustments(); loadDayData(); });
+  // Faltas, atestados e justificativas (0124) — só APROVADAS afetam a folha.
+  const [absences, setAbsences] = useState<Absence[]>([]);
+  const loadAbsences = useCallback(async () => {
+    if (!isSupabaseConfigured()) return;
+    try { setAbsences(await fetchAbsences()); }
+    catch (err) { console.warn('Ocorrências de ausência: falha ao carregar.', err); }
+  }, []);
+  useEffect(() => { void loadAbsences(); }, [loadAbsences]);
+  // Efeito por data, por funcionário — calculado uma vez por lista de ocorrências.
+  // Recriado quando a lista muda (invalida o cache).
+  const absenceEffectsCache = useMemo(() => { void absences; return new Map<string, Map<string, AbsenceDayEffect>>(); }, [absences]);
+  const absenceEffectsOf = (person: PontoPerson) => {
+    const key = person.userId || `nome:${person.name}`;
+    let m = absenceEffectsCache.get(key);
+    if (!m) { m = absenceEffectsByDate(absences, person); absenceEffectsCache.set(key, m); }
+    return m;
+  };
+
+  useDomainRefresh('point', async () => { await onReloadPunches?.(); loadAdjustments(); loadDayData(); void loadAbsences(); });
 
   // Resolve o logo institucional uma única vez (não bloqueia o PDF; se falhar,
   // o cabeçalho usa o vetor da marca — nunca quebra).
@@ -771,8 +791,9 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
       (e) => e.employeeName === person.name && e.refDate === dk && (e.kind === 'ATESTADO' || e.kind === 'FOLGA')
     );
     if (justified) return 0;
-    // Jornada prevista pela escala do FUNCIONÁRIO da folha (§2), não do gerador.
-    return dayExpectedMs(scheduleFor(person), d.getDay());
+    // Jornada prevista pela escala do FUNCIONÁRIO da folha (§2), não do gerador,
+    // menos o abono das faltas/atestados APROVADOS (justificada/abonada).
+    return applyAbono(dayExpectedMs(scheduleFor(person), d.getDay()), absenceEffectsOf(person).get(dk));
   };
   const expectedForKey = (person: PontoPerson) => (dk: string) => {
     const [y, m, d] = dk.split('-').map(Number);
@@ -803,6 +824,11 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
         if (e.kind === 'FERIADO') return; // feriado tratado acima
         map[e.refDate] = `${dayKindLabel(e.kind)}${e.note ? `: ${e.note}` : ''}`;
       });
+    // Faltas/atestados/justificativas aprovados, identificados por tipo e período.
+    absenceEffectsOf(person).forEach((eff, dk) => {
+      if (!dk.startsWith(month)) return;
+      map[dk] = [map[dk], ...eff.labels].filter(Boolean).join(' · ');
+    });
     return map;
   };
 
@@ -951,7 +977,7 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     }
     return { bankMs, prevMs, realMs, extraMs, atrasos };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [punches, self, sched, holidays, dayEntries, new Date(nowMs).toDateString()]);
+  }, [punches, self, sched, holidays, dayEntries, absences, new Date(nowMs).toDateString()]);
 
   const fmtShort = (ms: number) => {
     const sign = ms < 0 ? '-' : '';
@@ -1096,8 +1122,8 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
       <nav aria-label="Áreas do ponto" className="-mx-3 md:mx-0 overflow-x-auto">
         <div className="flex gap-1 px-3 md:px-0 border-b border-border min-w-max">
           {(isManager
-            ? (['meu', 'equipe', 'folha', 'ajustes', 'registros'] as PontoSection[])
-            : (['meu', 'folha', 'ajustes', 'registros'] as PontoSection[])
+            ? (['meu', 'equipe', 'folha', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
+            : (['meu', 'folha', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
           ).map((s) => (
             <button
               key={s}
@@ -1109,6 +1135,11 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
               }`}
             >
               {SECTION_LABEL[s]}
+              {s === 'ocorrencias' && isManager && absences.some((a) => a.status === 'PENDENTE') && (
+                <span className="ml-1.5 inline-flex min-w-[18px] justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
+                  {absences.filter((a) => a.status === 'PENDENTE').length}
+                </span>
+              )}
               {s === 'ajustes' && isManager && adjustments.some((a) => a.status === 'PENDENTE') && (
                 <span className="ml-1.5 inline-flex min-w-[18px] justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
                   {adjustments.filter((a) => a.status === 'PENDENTE').length}
@@ -1591,7 +1622,7 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
               <h3 className="font-display text-sm font-bold uppercase tracking-wide text-primary">
                 Ocorrências do dia
               </h3>
-              <p className="text-[11px] text-fg-muted">Observação, atestado (com anexo) ou feriado.</p>
+              <p className="text-[11px] text-fg-muted">{isManager ? 'Observação, feriado ou folga.' : 'Observações do dia.'} Faltas e atestados: aba Faltas e Atestados.</p>
             </div>
           </div>
           <button
@@ -1642,6 +1673,17 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {section === 'ocorrencias' && (
+        <AbsencesPanel
+          isManager={isManager}
+          currentUserId={currentUserId}
+          currentUserName={currentUser}
+          people={people}
+          absences={absences}
+          onChanged={loadAbsences}
+        />
       )}
 
       {/* ===== Solicitações de ajuste ===== */}
@@ -1878,12 +1920,19 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
                     className={inputCls}
                   >
                     <option value="OBSERVACAO">Observação</option>
-                    <option value="ATESTADO">Atestado</option>
-                    <option value="FERIADO">Feriado</option>
-                    <option value="FOLGA">Folga</option>
+                    {/* Feriado/folga mudam o previsto: só a gestão lança. Atestado e
+                        faltas passaram para "Faltas e Atestados" (com aprovação). */}
+                    {isManager && <option value="FERIADO">Feriado</option>}
+                    {isManager && <option value="FOLGA">Folga</option>}
                   </select>
                 </div>
               </div>
+              <p className="text-[11px] text-fg-muted">
+                Atestado, falta, atraso ou saída antecipada?{' '}
+                <button type="button" onClick={() => { setShowDayModal(false); setSection('ocorrencias'); }} className="font-semibold text-primary hover:underline">
+                  Registre em Faltas e Atestados
+                </button>{' '}— passa por aprovação e entra na folha.
+              </p>
 
               <div>
                 <label className={labelCls}>
