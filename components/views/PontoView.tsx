@@ -6,7 +6,7 @@ import { TimePunch, UserRole } from '@/lib/types';
 import { fetchCompanyProfile } from '@/lib/companyProfile';
 import { resolveLogoDataUrls } from '@/lib/institucional';
 import { DataListRow, Badge } from '@/components/DataListRow';
-import { WorkSchedule, DEFAULT_SCHEDULE, normalizeSchedule, hmToMinutes, dayExpectedMs, WEEKDAY_SHORT } from '@/lib/schedule';
+import { WorkSchedule, DEFAULT_SCHEDULE, normalizeSchedule, hmToMinutes, WEEKDAY_SHORT } from '@/lib/schedule';
 import { fetchAdjustments, createAdjustment, updateAdjustmentStatus, hasRequestedTime, PunchAdjustment } from '@/lib/adjustments';
 import { isSupabaseConfigured } from '@/lib/inventory';
 import { fetchHolidays, Holiday } from '@/lib/holidays';
@@ -21,7 +21,6 @@ import { effectivePunchLabel } from '@/lib/effectivePunches';
 import type { TimecardBlock } from '@/components/documentos/TimecardDocument';
 import {
   buildDailyTimeRecords,
-  dateKeyOf,
   fmtHoursShort,
 } from '@/lib/timecard';
 import {
@@ -34,8 +33,11 @@ import { PunchCorrectionModal } from '@/components/ponto/PunchCorrectionModal';
 import { NewJourneyDialog } from '@/components/ponto/NewJourneyDialog';
 import { AbsencesPanel } from '@/components/ponto/AbsencesPanel';
 import { HourBankCard } from '@/components/ponto/HourBankCard';
-import { computeHourBank, hourBankMonths } from '@/lib/hourBank';
-import { Absence, AbsenceDayEffect, absenceEffectsByDate, applyAbono, fetchAbsences } from '@/lib/absences';
+import { HoursManagement } from '@/components/ponto/HoursManagement';
+import { useEmployeeLedger } from '@/components/ponto/useEmployeeLedger';
+import { BankEntry, fetchBankEntries } from '@/lib/bankEntries';
+import { buildPersonContext, PersonContext, PontoDayData } from '@/lib/pontoContext';
+import { Absence, fetchAbsences } from '@/lib/absences';
 import { TeamSummary } from '@/components/ponto/TeamSummary';
 
 // Funcionário na Folha/Equipe/documentos: user_id é a IDENTIDADE; o nome é só
@@ -44,9 +46,9 @@ interface PontoPerson { userId?: string; name: string }
 const samePerson = (a: PontoPerson, b: PontoPerson) => (a.userId && b.userId ? a.userId === b.userId : a.name === b.name);
 
 // Áreas do Ponto. "Equipe" só para quem administra o ponto (RBAC).
-type PontoSection = 'meu' | 'equipe' | 'folha' | 'ocorrencias' | 'ajustes' | 'registros';
+type PontoSection = 'meu' | 'equipe' | 'folha' | 'horas' | 'ocorrencias' | 'ajustes' | 'registros';
 const SECTION_LABEL: Record<PontoSection, string> = {
-  meu: 'Meu Ponto', equipe: 'Equipe', folha: 'Folha Mensal', ocorrencias: 'Faltas e Atestados', ajustes: 'Ajustes', registros: 'Registros',
+  meu: 'Meu Ponto', equipe: 'Equipe', folha: 'Folha Mensal', horas: 'Banco de Horas', ocorrencias: 'Faltas e Atestados', ajustes: 'Ajustes', registros: 'Registros',
 };
 
 interface PontoViewProps {
@@ -268,6 +270,8 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
   // apresentação, escala = jornada prevista. ADMIN/GESTOR recebem todos.
   const [participants, setParticipants] = useState<{ id: string; name: string; usesTimeClock: boolean; schedule?: WorkSchedule }[] | null>(null);
   const [section, setSection] = useState<PontoSection>('meu');
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
   // Funcionário da Folha pelo user_id ('' = padrão: o próprio ou o primeiro).
   const [sheetUserId, setSheetUserId] = useState('');
   const [sheetFilter, setSheetFilter] = useState<TimesheetFilter>('TODOS');
@@ -352,17 +356,36 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     catch (err) { console.warn('Ocorrências de ausência: falha ao carregar.', err); }
   }, []);
   useEffect(() => { void loadAbsences(); }, [loadAbsences]);
-  // Efeito por data, por funcionário — calculado uma vez por lista de ocorrências.
-  // Recriado quando a lista muda (invalida o cache).
-  const absenceEffectsCache = useMemo(() => { void absences; return new Map<string, Map<string, AbsenceDayEffect>>(); }, [absences]);
-  const absenceEffectsOf = (person: PontoPerson) => {
+  // Lançamentos manuais do banco de horas/dias (0125): gestão vê todos; o
+  // colaborador, os próprios (RLS).
+  const [bankEntries, setBankEntries] = useState<BankEntry[]>([]);
+  const loadBankEntries = useCallback(async () => {
+    if (!isSupabaseConfigured()) return;
+    try { setBankEntries(await fetchBankEntries()); }
+    catch (err) { console.warn('Banco de horas: falha ao carregar lançamentos.', err); }
+  }, []);
+  useEffect(() => { void loadBankEntries(); }, [loadBankEntries]);
+  // Recarrega o histórico completo dos extratos (só quando a aba está aberta).
+  const [ledgerReloadKey, setLedgerReloadKey] = useState(0);
+
+  // Contexto ÚNICO de previsto/ocorrências por funcionário (lib/pontoContext):
+  // a Folha, o card e a Gestão de Horas chegam ao mesmo saldo.
+  const dayData: PontoDayData = useMemo(
+    () => ({ holidays, dayEntries, absences, bankEntries }),
+    [holidays, dayEntries, absences, bankEntries],
+  );
+  const personCtxCache = useMemo(() => { void dayData; void scheduleFor; return new Map<string, PersonContext>(); }, [dayData, scheduleFor]);
+  const ctxOf = (person: PontoPerson): PersonContext => {
     const key = person.userId || `nome:${person.name}`;
-    let m = absenceEffectsCache.get(key);
-    if (!m) { m = absenceEffectsByDate(absences, person); absenceEffectsCache.set(key, m); }
-    return m;
+    let c = personCtxCache.get(key);
+    if (!c) { c = buildPersonContext(person, scheduleFor(person), dayData); personCtxCache.set(key, c); }
+    return c;
   };
 
-  useDomainRefresh('point', async () => { await onReloadPunches?.(); loadAdjustments(); loadDayData(); void loadAbsences(); });
+  useDomainRefresh('point', async () => {
+    await onReloadPunches?.(); loadAdjustments(); loadDayData(); void loadAbsences(); void loadBankEntries();
+    if (sectionRef.current === 'horas') setLedgerReloadKey((k) => k + 1);
+  });
 
   // Resolve o logo institucional uma única vez (não bloqueia o PDF; se falhar,
   // o cabeçalho usa o vetor da marca — nunca quebra).
@@ -403,16 +426,6 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     if (!onEnsurePunchMonth) return;
     [myMonth, expMonth, recordPeriod].filter(Boolean).forEach((m) => { void onEnsurePunchMonth(m); });
   }, [onEnsurePunchMonth, myMonth, expMonth, recordPeriod]);
-  // Banco de horas: prazo de compensação (CLT) + mês atual. Até os meses
-  // antigos chegarem, o card mostra "carregando" (não um débito falso).
-  const [bankReady, setBankReady] = useState(!onEnsurePunchMonth);
-  useEffect(() => {
-    if (!onEnsurePunchMonth) return;
-    let active = true;
-    Promise.all(hourBankMonths(dateKeyOf(Date.now())).map((m) => onEnsurePunchMonth(m)))
-      .finally(() => { if (active) setBankReady(true); });
-    return () => { active = false; };
-  }, [onEnsurePunchMonth]);
 
   // "Agora" dos cálculos: a cada 15s (o relógio de segundos é o <LiveClock/>)
   // e imediatamente quando chegam batidas novas (a jornada muda na hora).
@@ -797,17 +810,10 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
   // Jornada prevista para uma data: 0 em feriado, folga da escala ou dia
   // justificado por atestado/folga. (Ocorrências do dia ainda são associadas
   // pelo NOME — day_entries.user_id é o autor; migrar com a camada de Ocorrências.)
-  const expectedMsForDate = (d: Date, person: PontoPerson = self): number => {
-    const dk = fmtDateInput(d);
-    if (holidays[dk]) return 0;
-    const justified = dayEntries.some(
-      (e) => e.employeeName === person.name && e.refDate === dk && (e.kind === 'ATESTADO' || e.kind === 'FOLGA')
-    );
-    if (justified) return 0;
-    // Jornada prevista pela escala do FUNCIONÁRIO da folha (§2), não do gerador,
-    // menos o abono das faltas/atestados APROVADOS (justificada/abonada).
-    return applyAbono(dayExpectedMs(scheduleFor(person), d.getDay()), absenceEffectsOf(person).get(dk));
-  };
+  // Escala do FUNCIONÁRIO (§2) − feriado/folga/atestado − faltas aprovadas −
+  // justificativas/compensações da gestão: regra única em lib/pontoContext.
+  const expectedMsForDate = (d: Date, person: PontoPerson = self): number =>
+    ctxOf(person).expectedMsForDate(fmtDateInput(d));
   const expectedForKey = (person: PontoPerson) => (dk: string) => {
     const [y, m, d] = dk.split('-').map(Number);
     return expectedMsForDate(new Date(y, m - 1, d), person);
@@ -815,24 +821,8 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
 
   // Ocorrências (feriado/atestado/folga/obs) de um mês para um funcionário,
   // como mapa YYYY-MM-DD → texto (usado na Folha e nos documentos).
-  const occurrencesForMonth = (person: PontoPerson, month: string): Record<string, string> => {
-    const map: Record<string, string> = {};
-    Object.keys(holidays)
-      .filter((dk) => dk.startsWith(month))
-      .forEach((dk) => (map[dk] = `Feriado: ${holidays[dk].name}`));
-    dayEntries
-      .filter((e) => e.employeeName === person.name && e.refDate.startsWith(month))
-      .forEach((e) => {
-        if (e.kind === 'FERIADO') return; // feriado tratado acima
-        map[e.refDate] = `${dayKindLabel(e.kind)}${e.note ? `: ${e.note}` : ''}`;
-      });
-    // Faltas/atestados/justificativas aprovados, identificados por tipo e período.
-    absenceEffectsOf(person).forEach((eff, dk) => {
-      if (!dk.startsWith(month)) return;
-      map[dk] = [map[dk], ...eff.labels].filter(Boolean).join(' · ');
-    });
-    return map;
-  };
+  const occurrencesForMonth = (person: PontoPerson, month: string): Record<string, string> =>
+    ctxOf(person).occurrencesForMonth(month);
 
   const monthPeriodLabel = (month: string): string => {
     const [y, m] = month.split('-').map(Number);
@@ -976,17 +966,9 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [punches, self, sched, holidays, dayEntries, absences, new Date(nowMs).toDateString()]);
 
-  // Banco de horas CUMULATIVO (CLT) do próprio usuário — das MESMAS linhas da
-  // Folha (jornadas completas e dias sem registro; faltas/atestados aprovados
-  // já abonados no previsto), mês a mês no prazo de compensação.
-  const todayKeyStr = fmtDateInput(new Date(nowMs));
-  const hourBank = useMemo(() => {
-    const days = hourBankMonths(todayKeyStr).flatMap((m) => timesheetRowsFor(self, m))
-      .filter((row) => row.balanceMs != null)
-      .map((row) => ({ dateKey: row.competenceKey, balanceMs: row.balanceMs! }));
-    return computeHourBank(days, todayKeyStr);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [punches, self, sched, holidays, dayEntries, absences, adjustments, firstPunchAt, todayKeyStr]);
+  // Banco de horas e dias do próprio usuário — histórico COMPLETO, mesmo
+  // motor da Gestão de Horas e Dias (lib/hourLedger).
+  const selfLedger = useEmployeeLedger(self.userId ? self : null, sched, dayData, ledgerReloadKey, punches);
 
   const fmtShort = (ms: number) => {
     const sign = ms < 0 ? '-' : '';
@@ -1130,8 +1112,8 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
       <nav aria-label="Áreas do ponto" className="-mx-3 md:mx-0 overflow-x-auto">
         <div className="flex gap-1 px-3 md:px-0 border-b border-border min-w-max">
           {(isManager
-            ? (['meu', 'equipe', 'folha', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
-            : (['meu', 'folha', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
+            ? (['meu', 'equipe', 'folha', 'horas', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
+            : (['meu', 'folha', 'horas', 'ocorrencias', 'ajustes', 'registros'] as PontoSection[])
           ).map((s) => (
             <button
               key={s}
@@ -1142,7 +1124,7 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
                 section === s ? 'border-primary text-primary' : 'border-transparent text-fg-secondary hover:text-primary'
               }`}
             >
-              {SECTION_LABEL[s]}
+              {s === 'horas' && isManager ? 'Gestão de Horas e Dias' : SECTION_LABEL[s]}
               {s === 'ocorrencias' && isManager && absences.some((a) => a.status === 'PENDENTE') && (
                 <span className="ml-1.5 inline-flex min-w-[18px] justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white">
                   {absences.filter((a) => a.status === 'PENDENTE').length}
@@ -1413,7 +1395,7 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
           </div>
 
           {/* Banco de horas (CLT, cumulativo) */}
-          <HourBankCard id="card-banco" bank={hourBank} loading={!bankReady} />
+          <HourBankCard id="card-banco" ledger={selfLedger.ledger} loading={selfLedger.loading} onOpen={() => setSection('horas')} />
         </div>
       </div>
 
@@ -1675,6 +1657,19 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {section === 'horas' && (
+        <HoursManagement
+          isManager={isManager}
+          self={self}
+          people={people}
+          scheduleFor={scheduleFor}
+          data={dayData}
+          reloadKey={ledgerReloadKey}
+          livePunches={punches}
+          onEntriesChanged={async () => { await loadBankEntries(); }}
+        />
       )}
 
       {section === 'ocorrencias' && (

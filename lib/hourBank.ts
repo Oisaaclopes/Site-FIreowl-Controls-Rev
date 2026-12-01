@@ -20,6 +20,23 @@ import { DEFAULT_HOUR_BANK_RULE, HourBankRule } from './workRules';
 export interface DayBalance {
   dateKey: string; // YYYY-MM-DD
   balanceMs: number;
+  /** Movimento LIVRE: não passa por tolerância nem pelo limite diário
+   *  (lançamento manual da gestão, trabalho em dia sem jornada prevista). */
+  free?: boolean;
+}
+
+export interface HourBankDay {
+  dateKey: string;
+  /** Saldo automático do dia após tolerância e limite. */
+  autoMs: number;
+  /** Bruto automático (antes da tolerância/limite). */
+  rawAutoMs: number;
+  freeMs: number;
+  /** Excedente acima do limite diário nesse dia. */
+  overLimitMs: number;
+  tolerated: boolean;
+  /** Saldo do banco ao fim do dia (créditos válidos − débito). */
+  balanceAfterMs: number;
 }
 
 export interface HourBankCredit {
@@ -47,6 +64,10 @@ export interface HourBankResult {
   credits: HourBankCredit[];
   /** Dias zerados pela tolerância. */
   toleratedDays: number;
+  /** Movimento e saldo dia a dia (para o extrato). */
+  daily: HourBankDay[];
+  /** Vencimentos (crédito que saiu do banco), pela data em que venceu. */
+  expirations: { dateKey: string; ms: number }[];
 }
 
 const MIN = 60000;
@@ -77,13 +98,22 @@ export function computeHourBank(
   const monthNet = new Map<string, number>();
 
   // Agrega por dia (várias jornadas no mesmo dia de competência).
-  const byDay = new Map<string, number>();
-  for (const d of days) byDay.set(d.dateKey, (byDay.get(d.dateKey) || 0) + d.balanceMs);
+  const byDay = new Map<string, { auto: number; free: number; hasAuto: boolean }>();
+  for (const d of days) {
+    const x = byDay.get(d.dateKey) || { auto: 0, free: 0, hasAuto: false };
+    if (d.free) x.free += d.balanceMs; else { x.auto += d.balanceMs; x.hasAuto = true; }
+    byDay.set(d.dateKey, x);
+  }
+  const daily: HourBankDay[] = [];
+  const expirations: { dateKey: string; ms: number }[] = [];
+  const balanceNow = () => credits.reduce((a, c) => a + c.remainingMs, 0) - debt;
 
   const expireUntil = (dayKey: string) => {
     for (let i = credits.length - 1; i >= 0; i--) {
       if (credits[i].expiresKey < dayKey) {
         expired += credits[i].remainingMs;
+        const [y, m, dd] = credits[i].expiresKey.split('-').map(Number);
+        expirations.push({ dateKey: keyOf(new Date(y, m - 1, dd + 1)), ms: credits[i].remainingMs });
         credits.splice(i, 1);
       }
     }
@@ -92,15 +122,21 @@ export function computeHourBank(
   for (const dateKey of Array.from(byDay.keys()).sort()) {
     if (dateKey > todayKey) continue;
     expireUntil(dateKey);
-    let net = byDay.get(dateKey)!;
-    if (Math.abs(net) <= tolerance) {
-      if (net !== 0) tolerated++;
-      net = 0;
+    const { auto: rawAuto, free } = byDay.get(dateKey)!;
+    let auto = rawAuto;
+    let isTolerated = false;
+    let dayOver = 0;
+    if (auto !== 0 && Math.abs(auto) <= tolerance) {
+      tolerated++;
+      isTolerated = true;
+      auto = 0;
     }
-    if (net > limit) {
-      overLimit += net - limit;
-      net = limit;
+    if (auto > limit) {
+      dayOver = auto - limit;
+      overLimit += dayOver;
+      auto = limit;
     }
+    let net = auto + free;
     monthNet.set(dateKey.slice(0, 7), (monthNet.get(dateKey.slice(0, 7)) || 0) + net);
 
     if (net > 0) {
@@ -119,8 +155,10 @@ export function computeHourBank(
       for (let i = credits.length - 1; i >= 0; i--) if (credits[i].remainingMs <= 0) credits.splice(i, 1);
       debt += need;
     }
+    daily.push({ dateKey, autoMs: auto, rawAutoMs: rawAuto, freeMs: free, overLimitMs: dayOver, tolerated: isTolerated, balanceAfterMs: balanceNow() });
   }
   expireUntil(todayKey);
+  expirations.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
   const creditMs = credits.reduce((a, c) => a + c.remainingMs, 0);
   const [ty, tm, td] = todayKey.split('-').map(Number);
@@ -138,6 +176,8 @@ export function computeHourBank(
     months: Array.from(monthNet.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([month, netMs]) => ({ month, netMs })),
     credits,
     toleratedDays: tolerated,
+    daily,
+    expirations,
   };
 }
 

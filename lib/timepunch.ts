@@ -166,3 +166,27 @@ export async function fetchFirstPunchAt(userId: string): Promise<number | undefi
   const at = data?.[0]?.punched_at;
   return at ? new Date(at).getTime() : undefined;
 }
+
+/**
+ * Histórico COMPLETO de UM funcionário (batidas efetivas: ajustes aprovados
+ * aplicados) — Gestão de Horas e Dias / extrato. Filtra por user_id no banco
+ * (não traz a equipe toda) e pagina até o fim.
+ */
+export async function fetchUserPunches(userId: string, fromMs: number, toMs?: number): Promise<TimePunch[]> {
+  const supabase = getSupabaseClient() as any;
+  const fromIso = new Date(fromMs).toISOString();
+  const toIso = toMs != null ? new Date(toMs).toISOString() : undefined;
+  const [punchRows, adjustmentRows] = await Promise.all([
+    fetchAllPages((a, b) => {
+      let q = supabase.from(TABLE).select('*').eq('user_id', userId).gte('punched_at', fromIso);
+      if (toIso) q = q.lt('punched_at', toIso);
+      return q.order('punched_at', { ascending: true }).order('id', { ascending: true }).range(a, b);
+    }),
+    fetchAllPages((a, b) => {
+      let q = supabase.from('punch_adjustments').select('*').eq('user_id', userId).gte('ref_date', localDateKey(fromMs));
+      if (toMs != null) q = q.lte('ref_date', localDateKey(toMs));
+      return q.order('created_at', { ascending: true }).order('id', { ascending: true }).range(a, b);
+    }),
+  ]);
+  return resolveEffectivePunches(punchRows.map(rowToPunch), adjustmentRows.map(rowToAdjustment));
+}

@@ -1,5 +1,5 @@
 export const REALTIME_DOMAINS = {
-  point: ['time_punches', 'punch_adjustments', 'day_entries', 'absences', 'absence_attachments'],
+  point: ['time_punches', 'punch_adjustments', 'day_entries', 'absences', 'absence_attachments', 'hour_bank_entries'],
   employees: ['profiles', 'time_punches'],
   orders: ['pedidos'],
   serviceOrders: ['ordens_servico'],
