@@ -114,3 +114,30 @@ export function computeOvertime(balanceMs: number | null, policy: OvertimePolicy
   if (policy.excessGoesTo !== 'HORA_EXTRA') return 0;
   return Math.max(0, balanceMs - policy.dailyToleranceMinutes * MIN);
 }
+
+/**
+ * Regra do BANCO DE HORAS (CLT). Central como as demais: no futuro pode vir de
+ * acordo coletivo/CCT (ex.: compensação em 12 meses, art. 59 §2º).
+ */
+export interface HourBankRule {
+  /** Variação diária até este limite não é computada (art. 58 §1º: 5 min por
+   *  marcação, máx. 10 min/dia — aplicado sobre a diferença do dia). */
+  dailyToleranceMinutes: number;
+  /** Máximo de horas suplementares por dia (art. 59 caput: 2h). O excedente
+   *  não vai ao banco: fica apontado para pagamento como hora extra. */
+  dailyExtraLimitMinutes: number;
+  /** Prazo de compensação em meses (art. 59 §5º: 6 meses por acordo
+   *  individual escrito). Crédito não compensado no prazo vence e deve ser
+   *  pago como hora extra (art. 59 §3º). */
+  compensationMonths: number;
+  source: 'CLT' | 'CCT' | 'EMPRESA';
+  label: string;
+}
+
+export const DEFAULT_HOUR_BANK_RULE: HourBankRule = {
+  dailyToleranceMinutes: 10,
+  dailyExtraLimitMinutes: 120,
+  compensationMonths: 6,
+  source: 'CLT',
+  label: 'CLT: tolerância de 10 min/dia (art. 58 §1º), até 2h extras/dia (art. 59) e compensação em até 6 meses (art. 59 §5º)',
+};

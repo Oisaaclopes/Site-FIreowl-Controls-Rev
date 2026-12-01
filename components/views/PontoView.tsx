@@ -21,6 +21,7 @@ import { effectivePunchLabel } from '@/lib/effectivePunches';
 import type { TimecardBlock } from '@/components/documentos/TimecardDocument';
 import {
   buildDailyTimeRecords,
+  dateKeyOf,
   fmtHoursShort,
 } from '@/lib/timecard';
 import {
@@ -32,6 +33,8 @@ import { TimesheetTable } from '@/components/ponto/TimesheetTable';
 import { PunchCorrectionModal } from '@/components/ponto/PunchCorrectionModal';
 import { NewJourneyDialog } from '@/components/ponto/NewJourneyDialog';
 import { AbsencesPanel } from '@/components/ponto/AbsencesPanel';
+import { HourBankCard } from '@/components/ponto/HourBankCard';
+import { computeHourBank, hourBankMonths } from '@/lib/hourBank';
 import { Absence, AbsenceDayEffect, absenceEffectsByDate, applyAbono, fetchAbsences } from '@/lib/absences';
 import { TeamSummary } from '@/components/ponto/TeamSummary';
 
@@ -400,6 +403,16 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     if (!onEnsurePunchMonth) return;
     [myMonth, expMonth, recordPeriod].filter(Boolean).forEach((m) => { void onEnsurePunchMonth(m); });
   }, [onEnsurePunchMonth, myMonth, expMonth, recordPeriod]);
+  // Banco de horas: prazo de compensação (CLT) + mês atual. Até os meses
+  // antigos chegarem, o card mostra "carregando" (não um débito falso).
+  const [bankReady, setBankReady] = useState(!onEnsurePunchMonth);
+  useEffect(() => {
+    if (!onEnsurePunchMonth) return;
+    let active = true;
+    Promise.all(hourBankMonths(dateKeyOf(Date.now())).map((m) => onEnsurePunchMonth(m)))
+      .finally(() => { if (active) setBankReady(true); });
+    return () => { active = false; };
+  }, [onEnsurePunchMonth]);
 
   // "Agora" dos cálculos: a cada 15s (o relógio de segundos é o <LiveClock/>)
   // e imediatamente quando chegam batidas novas (a jornada muda na hora).
@@ -800,17 +813,6 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     return expectedMsForDate(new Date(y, m - 1, d), person);
   };
 
-  // Banco de horas acumulado (all-time, apenas dias efetivamente trabalhados)
-  // de UM funcionário, via a consolidação única.
-  const bankMsFor = (person: PontoPerson): number => {
-    const recs = buildDailyTimeRecords(punchesOf(person), { nowMs });
-    let bank = 0;
-    for (const r of recs) {
-      if (r.workedMs != null && r.workedMs > 0) bank += r.workedMs - expectedForKey(person)(r.dateKey);
-    }
-    return bank;
-  };
-
   // Ocorrências (feriado/atestado/folga/obs) de um mês para um funcionário,
   // como mapa YYYY-MM-DD → texto (usado na Folha e nos documentos).
   const occurrencesForMonth = (person: PontoPerson, month: string): Record<string, string> => {
@@ -889,7 +891,6 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
         lines: toDocumentLines(rows),
         summary: summarizeTimesheetRows(rows),
         scheduleLabel: scheduleLabelFor(person),
-        bank: fmtHoursShort(bankMsFor(person), true),
       };
     });
   };
@@ -945,10 +946,6 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     const recs = buildDailyTimeRecords(punchesOf(self), { nowMs });
     const recByDk = new Map(recs.map((r) => [r.dateKey, r]));
 
-    // Banco acumulado: apenas sobre dias efetivamente trabalhados (com batida),
-    // para não penalizar dias anteriores à adoção do sistema. Fonte única.
-    const bankMs = bankMsFor(self);
-
     // Semana atual (segunda a domingo)
     const base = new Date(nowMs);
     const dow = (base.getDay() + 6) % 7; // 0 = segunda
@@ -975,9 +972,21 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
         }
       }
     }
-    return { bankMs, prevMs, realMs, extraMs, atrasos };
+    return { prevMs, realMs, extraMs, atrasos };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [punches, self, sched, holidays, dayEntries, absences, new Date(nowMs).toDateString()]);
+
+  // Banco de horas CUMULATIVO (CLT) do próprio usuário — das MESMAS linhas da
+  // Folha (jornadas completas e dias sem registro; faltas/atestados aprovados
+  // já abonados no previsto), mês a mês no prazo de compensação.
+  const todayKeyStr = fmtDateInput(new Date(nowMs));
+  const hourBank = useMemo(() => {
+    const days = hourBankMonths(todayKeyStr).flatMap((m) => timesheetRowsFor(self, m))
+      .filter((row) => row.balanceMs != null)
+      .map((row) => ({ dateKey: row.competenceKey, balanceMs: row.balanceMs! }));
+    return computeHourBank(days, todayKeyStr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [punches, self, sched, holidays, dayEntries, absences, adjustments, firstPunchAt, todayKeyStr]);
 
   const fmtShort = (ms: number) => {
     const sign = ms < 0 ? '-' : '';
@@ -988,7 +997,6 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
     previstas: fmtShort(hoursStats.prevMs),
     realizadas: fmtShort(hoursStats.realMs),
     extras: fmtShort(hoursStats.extraMs),
-    banco: `${hoursStats.bankMs >= 0 ? '+' : ''}${fmtShort(hoursStats.bankMs)}`,
     atrasos: hoursStats.atrasos,
   };
 
@@ -1404,14 +1412,8 @@ const PontoViewCore: React.FC<PontoViewProps> = ({
             </p>
           </div>
 
-          {/* Banco de horas */}
-          <div id="card-banco" className="bg-navy text-white rounded-xl shadow-sm p-5">
-            <h4 className="text-[10px] font-bold text-white/60 uppercase tracking-wider">Banco de horas</h4>
-            <p className={`font-data-mono text-3xl font-bold mt-1 ${hoursStats.bankMs >= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
-              {week.banco}
-            </p>
-            <p className="text-[10px] text-white/60 mt-1">Saldo acumulado sobre dias trabalhados</p>
-          </div>
+          {/* Banco de horas (CLT, cumulativo) */}
+          <HourBankCard id="card-banco" bank={hourBank} loading={!bankReady} />
         </div>
       </div>
 

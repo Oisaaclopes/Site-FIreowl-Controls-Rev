@@ -406,6 +406,9 @@ export interface TimesheetDocLine {
   overtimeMs: number | null;
   /** Texto da coluna Ocorrência (situação + ocorrência + noturno + ajuste). */
   label: string;
+  /** Só o que foi lançado MANUALMENTE para o dia (observação, feriado, folga,
+   *  falta/atestado aprovado) — sem rótulos automáticos. Usado no PDF. */
+  notes: string;
   tone: 'none' | 'warn' | 'info';
 }
 
@@ -443,6 +446,7 @@ export function toDocumentLines(rows: TimesheetRow[]): TimesheetDocLine[] {
       nightComputedMs: r.nightComputedMs,
       overtimeMs: r.overtimeMs,
       label,
+      notes: r.occurrence || '',
       tone: tone === 'bad' ? 'warn' : tone === 'ok' ? (r.badges.length ? 'info' : 'none') : 'info',
     };
   });
