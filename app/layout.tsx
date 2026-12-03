@@ -37,9 +37,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Fireowl Controls', statusBarStyle: 'default' },
   // iOS < 16.4 não lê o manifest: garante o modo standalone via meta legado da Apple.
   other: { 'apple-mobile-web-app-capable': 'yes' },
+  // Site institucional (/) mantém o favicon da empresa Fireowl Controls.
+  // O sistema (/funcionarios) sobrescreve com os ícones CoreOwl no próprio layout.
   icons: {
-    icon: '/icon.svg',
-    apple: '/icons/apple-touch-icon.png',
+    icon: [{ url: '/brand/fireowl-icon.svg?v=2', type: 'image/svg+xml' }],
+    apple: '/brand/fireowl-apple-touch-icon.png?v=2',
   },
 };
 

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { clearNavigationSession } from '@/components/NavigationSession';
 import { CrmApp } from '@/components/CrmApp';
-import { OfficialLogo } from '@/components/OfficialLogo';
+import { CoreOwlSymbol } from '@/components/CoreOwlSymbol';
 import { signIn, signOut, getSessionUser, onSessionLost, authErrorMessage, AuthUser } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/inventory';
 import { isStandalone } from '@/lib/pwa';
@@ -78,9 +78,7 @@ export function FuncionariosGate({ initialTab }: { initialTab?: TabPath }) {
         style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="absolute inset-0 pointer-events-none opacity-20 bg-blueprint-grid" />
         <div className="relative flex flex-col items-center gap-4">
-          <div className="w-20 h-20 rounded-2xl bg-white flex items-center justify-center shadow-2xl">
-            <OfficialLogo className="w-14 h-14" />
-          </div>
+          <CoreOwlSymbol className="w-20 h-20 shadow-2xl" />
           <div className="text-center">
             <p className="font-display-lg text-xl text-white uppercase tracking-tight">FIREOWL <span className="text-[#E63946]">CONTROLS</span></p>
             <p className="font-data-mono text-[10px] text-white/60 tracking-widest uppercase mt-1">Guardian</p>
@@ -131,7 +129,7 @@ export function FuncionariosGate({ initialTab }: { initialTab?: TabPath }) {
 
           {/* Cabeçalho compacto — logo + nome da empresa */}
           <div className="flex flex-col items-center gap-2.5 mt-1">
-            <OfficialLogo className="w-16 h-16" />
+            <CoreOwlSymbol className="w-16 h-16" />
             <div className="text-center">
               <h1 className="font-display-lg text-xl text-[#1A1A72] uppercase tracking-tight">
                 FIREOWL <span className="text-[#E63946]">CONTROLS</span>

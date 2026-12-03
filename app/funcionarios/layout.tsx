@@ -5,6 +5,15 @@ export const metadata: Metadata = {
   title: 'FIREOWL CONTROLS — Área do Funcionário',
   description:
     'Sistema de Gestão Integrado — CRM, Contratos, Ordens de Serviço, Ativos, Ponto Eletrônico e Relatório Técnico SDAI',
+  // Ícones CoreOwl (?v=2 fura o cache de favicon do navegador).
+  icons: {
+    icon: [
+      { url: '/brand/coreowl-favicon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/icons/favicon-32.png?v=2', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.ico?v=2', sizes: '16x16 32x32 48x48' },
+    ],
+    apple: { url: '/icons/apple-touch-icon.png?v=2', sizes: '180x180' },
+  },
 };
 
 export default function FuncionariosLayout({

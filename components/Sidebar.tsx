@@ -3,7 +3,7 @@
 import React from 'react';
 import { PanelLeft } from 'lucide-react';
 import { TabPath, UserRole } from '@/lib/types';
-import { OfficialLogo } from '@/components/OfficialLogo';
+import { CoreOwlSymbol } from '@/components/CoreOwlSymbol';
 import { allowedTabs } from '@/lib/rbac';
 import { MODULE_META } from '@/lib/modules';
 
@@ -81,9 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             aria-label="Fireowl Controls — expandir menu"
             className={`flex items-center gap-2.5 min-w-0 text-left rounded-lg cursor-pointer transition-opacity hover:opacity-90 ${isCollapsed ? 'lg:hidden' : ''}`}
           >
-            <div className="w-8 h-8 rounded-md bg-white flex items-center justify-center shadow-md shrink-0">
-              <OfficialLogo className="w-6 h-6" />
-            </div>
+            <CoreOwlSymbol className="w-8 h-8 shadow-md shrink-0" />
             <div className="flex flex-col">
               <span className="font-display font-bold text-white tracking-wider uppercase text-base leading-tight">
                 FIREOWL<span className="text-[#E63946]">.</span>

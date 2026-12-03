@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { UserRole } from '@/lib/types';
-import { OfficialLogo } from '@/components/OfficialLogo';
+import { CoreOwlSymbol } from '@/components/CoreOwlSymbol';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -71,7 +71,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Logo Header — logo oficial da Fireowl Controls */}
           <div className="flex flex-col items-center gap-3">
-            <OfficialLogo className="w-24 h-24" />
+            <CoreOwlSymbol className="w-24 h-24" />
             <div className="text-center">
               <h1 className="font-display-lg text-2xl text-[#1A1A72] uppercase tracking-tight">
                 FIREOWL <span className="text-[#E63946]">CONTROLS</span>

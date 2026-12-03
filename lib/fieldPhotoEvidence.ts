@@ -2,7 +2,7 @@ import { evidenceLines, FieldPhoto, FieldPhotoSession } from './fieldPhotos';
 import { gpsLabel } from './fieldPhotoGeo';
 
 export const EVIDENCE_HAS_FIREOWL_LOGO = true;
-async function loadLogo():Promise<ImageBitmap|undefined>{try{const r=await fetch('/icons/icon-192.png');if(!r.ok)return;return await createImageBitmap(await r.blob());}catch{return undefined}}
+async function loadLogo():Promise<ImageBitmap|undefined>{try{const r=await fetch('/brand/fireowl-evidencia.png');if(!r.ok)return;return await createImageBitmap(await r.blob());}catch{return undefined}}
 
 export interface EvidenceLayout { font: number; padding: number; overlayHeight: number; }
 /**
