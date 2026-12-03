@@ -1,29 +1,34 @@
 import type {Metadata, Viewport} from 'next';
-import { Poppins, Roboto, Montserrat } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css'; // Global styles
 import { PwaClient } from '@/components/pwa/PwaClient';
 import { FeedbackProvider } from '@/components/ui/Feedback';
 import { ThemeProvider, themeNoFlashScript } from '@/lib/theme';
 
+// Fontes auto-hospedadas (app/fonts, subconjunto latino — cobre o português).
+// Antes vinham de next/font/google, que baixa do Google Fonts a cada build e
+// quebrava o deploy de forma intermitente no GitHub Actions. Mesmos arquivos,
+// pesos e nomes de variável CSS de antes.
 // Títulos/headings: Poppins (amigável, arredondada) — mesma família dos PDFs.
-// Substitui o antigo Oswald (condensado/industrial, aspecto "quadriculado").
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins-500-latin.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/poppins-600-latin.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/poppins-700-latin.woff2', weight: '700', style: 'normal' },
+  ],
   variable: '--font-poppins',
   display: 'swap',
 });
 
-const roboto = Roboto({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
+// Roboto variável (um arquivo atende 400/500/700).
+const roboto = localFont({
+  src: [{ path: './fonts/roboto-variable-latin.woff2', weight: '400 700', style: 'normal' }],
   variable: '--font-roboto',
   display: 'swap',
 });
 
-const montserrat = Montserrat({
-  subsets: ['latin'],
-  weight: ['700'],
+const montserrat = localFont({
+  src: [{ path: './fonts/montserrat-latin.woff2', weight: '700', style: 'normal' }],
   variable: '--font-montserrat',
   display: 'swap',
 });
