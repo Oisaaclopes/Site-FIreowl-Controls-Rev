@@ -1,7 +1,7 @@
 {
-  "name": "Fireowl Controls",
-  "short_name": "Fireowl",
-  "description": "Plataforma operacional Fireowl Controls",
+  "name": "CoreOwl",
+  "short_name": "CoreOwl",
+  "description": "Plataforma operacional CoreOwl",
   "lang": "pt-BR",
   "start_url": "/funcionarios/painel/",
   "scope": "/",

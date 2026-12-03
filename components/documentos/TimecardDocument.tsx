@@ -114,7 +114,7 @@ const EmployeePage = ({ block, periodLabel, emitido, logoUrl }: { block: Timecar
       <PdfHeader razao="Fireowl Controls" label="Espelho de Ponto" logoUrl={logoUrl} />
       <PdfFooter numero="ESP-PT" data={emitido} cliente={employee} />
       <Text fixed style={styles.guardian}>
-        Documento gerado pelo Fireowl Guardian   ·   Ref. Portaria MTP 671/2021
+        Documento gerado pelo CoreOwl   ·   Ref. Portaria MTP 671/2021
       </Text>
 
       <View style={styles.titleWrap}>

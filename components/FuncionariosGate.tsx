@@ -80,8 +80,7 @@ export function FuncionariosGate({ initialTab }: { initialTab?: TabPath }) {
         <div className="relative flex flex-col items-center gap-4">
           <CoreOwlSymbol className="w-20 h-20 shadow-2xl" />
           <div className="text-center">
-            <p className="font-display-lg text-xl text-white uppercase tracking-tight">FIREOWL <span className="text-[#E63946]">CONTROLS</span></p>
-            <p className="font-data-mono text-[10px] text-white/60 tracking-widest uppercase mt-1">Guardian</p>
+            <p className="font-display-lg text-xl text-white uppercase tracking-tight"><span className="text-[#A98BF5]">Core</span>Owl</p>
           </div>
           <span className="material-symbols-outlined animate-spin text-white/70 text-2xl mt-1">progress_activity</span>
         </div>
@@ -127,12 +126,12 @@ export function FuncionariosGate({ initialTab }: { initialTab?: TabPath }) {
             </a>
           )}
 
-          {/* Cabeçalho compacto — logo + nome da empresa */}
+          {/* Cabeçalho compacto — símbolo + nome do sistema (CoreOwl) */}
           <div className="flex flex-col items-center gap-2.5 mt-1">
             <CoreOwlSymbol className="w-16 h-16" />
             <div className="text-center">
-              <h1 className="font-display-lg text-xl text-[#1A1A72] uppercase tracking-tight">
-                FIREOWL <span className="text-[#E63946]">CONTROLS</span>
+              <h1 className="font-display-lg text-xl text-[#101447] uppercase tracking-tight">
+                <span className="text-[#5B1FA8]">Core</span>Owl
               </h1>
               <p className="font-data-mono text-[10px] text-[#75777e] tracking-widest uppercase mt-1">
                 Área do Funcionário &middot; Acesso Restrito

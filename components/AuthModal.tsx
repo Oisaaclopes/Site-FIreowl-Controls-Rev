@@ -69,12 +69,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             ✕
           </button>
 
-          {/* Logo Header — logo oficial da Fireowl Controls */}
+          {/* Logo Header — símbolo e nome do sistema (CoreOwl) */}
           <div className="flex flex-col items-center gap-3">
             <CoreOwlSymbol className="w-24 h-24" />
             <div className="text-center">
-              <h1 className="font-display-lg text-2xl text-[#1A1A72] uppercase tracking-tight">
-                FIREOWL <span className="text-[#E63946]">CONTROLS</span>
+              <h1 className="font-display-lg text-2xl text-[#101447] uppercase tracking-tight">
+                <span className="text-[#5B1FA8]">Core</span>Owl
               </h1>
               <p className="font-data-mono text-[11px] text-[#75777e] tracking-widest uppercase mt-1">
                 Autenticação de Operador de Campo &amp; Gestão

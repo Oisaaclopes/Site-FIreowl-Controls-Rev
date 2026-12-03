@@ -72,24 +72,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${isCollapsed ? 'lg:w-20' : 'lg:w-60'}`}
       >
-        {/* Brand Header — logo oficial da Fireowl Controls */}
+        {/* Brand Header — símbolo e nome do sistema (CoreOwl) */}
         <div className={`p-3.5 flex items-center gap-2.5 border-b border-white/10 ${isCollapsed ? 'lg:justify-center lg:px-2' : ''}`}>
           {/* Logo (clicável → força a expansão do menu). Some no modo recolhido (desktop). */}
           <button
             type="button"
             onClick={() => onExpand?.()}
-            aria-label="Fireowl Controls — expandir menu"
+            aria-label="CoreOwl — expandir menu"
             className={`flex items-center gap-2.5 min-w-0 text-left rounded-lg cursor-pointer transition-opacity hover:opacity-90 ${isCollapsed ? 'lg:hidden' : ''}`}
           >
             <CoreOwlSymbol className="w-8 h-8 shadow-md shrink-0" />
-            <div className="flex flex-col">
-              <span className="font-display font-bold text-white tracking-wider uppercase text-base leading-tight">
-                FIREOWL<span className="text-[#E63946]">.</span>
-              </span>
-              <span className="font-label-caps text-white/60 text-[9px] tracking-widest mt-0.5">
-                CONTROLS
-              </span>
-            </div>
+            <span className="font-display font-bold text-white tracking-wider uppercase text-base leading-tight">
+              <span className="text-[#A98BF5]">Core</span>Owl
+            </span>
           </button>
 
           {/* Toggle de painel (padrão ML) — recolhe/expande. Só desktop. */}

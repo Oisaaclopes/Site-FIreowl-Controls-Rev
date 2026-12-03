@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import './funcionarios.css';
 
 export const metadata: Metadata = {
-  title: 'FIREOWL CONTROLS — Área do Funcionário',
+  title: 'CoreOwl — Área do Funcionário',
+  // Nome do sistema/app instalado: CoreOwl (a empresa continua Fireowl Controls).
+  applicationName: 'CoreOwl',
+  appleWebApp: { capable: true, title: 'CoreOwl', statusBarStyle: 'default' },
   description:
     'Sistema de Gestão Integrado — CRM, Contratos, Ordens de Serviço, Ativos, Ponto Eletrônico e Relatório Técnico SDAI',
   // Ícones CoreOwl (?v=2 fura o cache de favicon do navegador).

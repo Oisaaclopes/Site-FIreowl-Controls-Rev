@@ -14,7 +14,7 @@ const TABLE = 'technical_backups';
 
 /** Aviso obrigatório exibido junto aos backups (§3D.EXTRA). */
 export const BACKUP_DISCLAIMER =
-  'Arquivo armazenado para recuperação técnica. O Fireowl Guardian não valida, executa ou garante compatibilidade do conteúdo.';
+  'Arquivo armazenado para recuperação técnica. O CoreOwl não valida, executa ou garante compatibilidade do conteúdo.';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

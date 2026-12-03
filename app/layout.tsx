@@ -34,7 +34,7 @@ const montserrat = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Fireowl Guardian',
+  title: 'Fireowl Controls',
   description: 'Soluções corporativas completas em automação predial, alarmes de incêndio, CFTV de alta resolução e sistemas avançados de controle de acesso para empresas de alta confiança técnica.',
   manifest: '/manifest.webmanifest',
   applicationName: 'Fireowl Controls',
