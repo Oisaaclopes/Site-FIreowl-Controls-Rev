@@ -75,13 +75,6 @@ export function impostosCondicaoTexto(imp?: ImpostosAdicionaisInfo): string | nu
   }
 }
 
-/**
- * Aviso comercial curto e discreto: o fornecimento não inclui execução. Vai nas
- * Condições Comerciais / Observações (não é uma seção técnica de "Não incluso").
- */
-export const AVISO_SEM_INSTALACAO =
-  'O presente orçamento contempla exclusivamente o fornecimento dos materiais relacionados, não incluindo instalação, programação, comissionamento ou serviços técnicos, salvo quando expressamente indicado.';
-
 /** Observação de disponibilidade (opcional; usada como placeholder/sugestão). */
 export const OBS_DISPONIBILIDADE =
   'Disponibilidade sujeita à confirmação no momento da aprovação do pedido.';

@@ -13,7 +13,6 @@ import { verificationUrl } from '@/lib/documentVerification';
 import {
   freteCondicaoTexto,
   impostosCondicaoTexto,
-  AVISO_SEM_INSTALACAO,
 } from '@/lib/fornecimentoComercial';
 
 /**
@@ -291,12 +290,15 @@ export function FornecimentoMateriaisDocument({
           {impostosTxt ? <CondRow label="Impostos" value={impostosTxt} /> : null}
         </View>
 
-        {/* Observações */}
-        <SecHead n="04" titulo="Observações" />
-        <View minPresenceAhead={40}>
-          {nv(p.observacoesComerciais) ? <Text style={styles.para}>{p.observacoesComerciais}</Text> : null}
-          <Text style={[styles.para, { marginTop: nv(p.observacoesComerciais) ? 4 : 0 }]}>{AVISO_SEM_INSTALACAO}</Text>
-        </View>
+        {/* Observações — só o texto do próprio orçamento (sem aviso fixo). */}
+        {nv(p.observacoesComerciais) ? (
+          <>
+            <SecHead n="04" titulo="Observações" />
+            <View minPresenceAhead={40}>
+              <Text style={styles.para}>{p.observacoesComerciais}</Text>
+            </View>
+          </>
+        ) : null}
 
         {showCampos && <CamposExtras campos={p.camposPersonalizados} />}
 
